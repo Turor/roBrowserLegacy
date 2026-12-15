@@ -113,6 +113,7 @@ import StableEngine from './MapEngine/Stable.js';
 import EdenGroupEngine from './MapEngine/EdenGroup.js';
 import WarpraEngine from './MapEngine/Warpra.js';
 import MvpMinimapEngine from './MapEngine/MvpMinimap.js';
+import TuroranFeaturesEngine from './MapEngine/TuroranFeatures.js';
 import HomunEngine from './MapEngine/Homun.js';
 import MercenaryEngine from './MapEngine/Mercenary.js';
 import ElementalEngine from './MapEngine/Elemental.js';
@@ -325,6 +326,7 @@ class MapEngine {
 EdenGroupEngine();
 	WarpraEngine();
 	MvpMinimapEngine();
+			TuroranFeaturesEngine();
 			HomunEngine();
 			MercenaryEngine();
 			ElementalEngine();

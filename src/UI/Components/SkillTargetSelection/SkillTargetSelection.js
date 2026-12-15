@@ -13,6 +13,10 @@ import SkillInfo from 'DB/Skills/SkillInfo.js';
 import KEYS from 'Controls/KeyEventHandler.js';
 import Mouse from 'Controls/MouseEventHandler.js';
 import Renderer from 'Renderer/Renderer.js';
+import Camera from 'Renderer/Camera.js';
+import Altitude from 'Renderer/Map/Altitude.js';
+import { toFinePoint } from 'Renderer/Map/GroundPick.js';
+import { TURORAN_FEATURE } from 'Engine/MapEngine/TuroranFeatures.js';
 import Entity from 'Renderer/Entity/Entity.js';
 import EntityManager from 'Renderer/EntityManager.js';
 import Session from 'Engine/SessionStorage.js';
@@ -282,6 +286,46 @@ function renderLevel(text, canvas) {
 }
 
 /**
+ * @var {number[]} scratch for the exact ground hit (cells) and its fine point (1/256 cell)
+ */
+const _hit = [0, 0];
+const _fine = [0, 0];
+
+/**
+ * Exact ground point under the mouse for sub-cell servers (0x0EEE), clamped into its cell.
+ * The cell is the one the hit is in; when that cell is not walkable the highlighted cell is kept
+ * and the point is clamped into it.
+ *
+ * @param {number} cellX highlighted cell x (Mouse.world)
+ * @param {number} cellY highlighted cell y (Mouse.world)
+ * @return {{x:number, y:number, fine:number[]}|null} null to send the plain cell packet
+ */
+function getExactGroundTarget(cellX, cellY) {
+	if (!(Session.turoranFeatures & TURORAN_FEATURE.SUBCELL_SKILLS)) {
+		return null;
+	}
+
+	if (!Altitude.intersectFine(Camera.modelView, Camera.projection, _hit)) {
+		return null;
+	}
+
+	let x = Math.floor(_hit[0]);
+	let y = Math.floor(_hit[1]);
+	const inMap = x >= 0 && y >= 0 && x < Altitude.width && y < Altitude.height;
+
+	if (!inMap || !(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)) {
+		if (cellX < 0 || cellY < 0) {
+			return null;
+		}
+		x = cellX;
+		y = cellY;
+	}
+
+	toFinePoint(_hit[0], _hit[1], x, y, _fine);
+	return { x, y, fine: [_fine[0], _fine[1]] };
+}
+
+/**
  * Intersect entity when clicking
  *
  * @param {MouseEvent} [event] undefined on touch devices
@@ -304,11 +348,13 @@ function intersectEntities(event) {
 	}
 
 	if (_flag & SkillTargetSelection.TYPE.PLACE) {
+		const exact = getExactGroundTarget(Mouse.world.x, Mouse.world.y);
 		SkillTargetSelection.onUseSkillToPos(
 			_skill.SKID,
 			_skill.useLevel ? _skill.useLevel : _skill.level,
-			Mouse.world.x,
-			Mouse.world.y
+			exact ? exact.x : Mouse.world.x,
+			exact ? exact.y : Mouse.world.y,
+			exact ? exact.fine : undefined
 		);
 		return false;
 	}

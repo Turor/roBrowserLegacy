@@ -37,6 +37,7 @@ import NpcMenu from 'UI/Components/NpcMenu/NpcMenu.js';
 import Sense from 'UI/Components/Sense/Sense.js';
 import Announce from 'UI/Components/Announce/Announce.js';
 import Renderer from 'Renderer/Renderer.js';
+import { TURORAN_FEATURE } from 'Engine/MapEngine/TuroranFeatures.js';
 import SkillWindow from 'UI/Components/SkillList/SkillList.js';
 import VultureRange from 'DB/Skills/VultureRange.js';
 import CartDecoration from 'UI/Components/CartDecoration/CartDecoration.js';
@@ -714,8 +715,9 @@ Guild.onUseSkill =
  * @param {number} level
  * @param {number} position x
  * @param {number} position y
+ * @param {number[]} [fine] exact point [fx, fy] in 1/256 cell inside cell x, y (sub-cell servers)
  */
-SkillTargetSelection.onUseSkillToPos = function onUseSkillToPos(id, level, x, y) {
+SkillTargetSelection.onUseSkillToPos = function onUseSkillToPos(id, level, x, y, fine) {
 	let entity;
 	let range;
 
@@ -748,7 +750,13 @@ SkillTargetSelection.onUseSkillToPos = function onUseSkillToPos(id, level, x, y)
 		return;
 	}
 	let pkt;
-	if (PACKETVER.value >= 20190904) {
+	if (fine && !isHomun && Session.turoranFeatures & TURORAN_FEATURE.SUBCELL_SKILLS) {
+		// 0x0EEE replaces 0x0366: the server targets the cell and centres the area on the exact
+		// point. A plain 0x0366 clears any stored point, so the two are never both sent.
+		pkt = new PACKET.CZ.TURORAN_USE_SKILL_TOGROUND_FINE();
+		pkt.fx = fine[0];
+		pkt.fy = fine[1];
+	} else if (PACKETVER.value >= 20190904) {
 		pkt = new PACKET.CZ.USE_SKILL_TOGROUND3();
 	} else if (PACKETVER.value >= 20180307) {
 		pkt = new PACKET.CZ.USE_SKILL_TOGROUND2();
@@ -757,8 +765,10 @@ SkillTargetSelection.onUseSkillToPos = function onUseSkillToPos(id, level, x, y)
 	}
 	pkt.SKID = id;
 	pkt.selectedLevel = level;
-	pkt.xPos = x;
-	pkt.yPos = y;
+	if (!(pkt instanceof PACKET.CZ.TURORAN_USE_SKILL_TOGROUND_FINE)) {
+		pkt.xPos = x;
+		pkt.yPos = y;
+	}
 
 	//This is how the client knows the magic ring size for self..
 	Session.Entity.lastSKID = id;

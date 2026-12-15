@@ -12,6 +12,7 @@ import glMatrix from 'Vendors/gl-matrix.js';
 import PathFinding from 'Utils/PathFinding.js';
 import Mouse from 'Controls/MouseEventHandler.js';
 import VerticalFlip from 'Renderer/Effects/Shaders/VerticalFlip.js';
+import { intersectGround } from 'Renderer/Map/GroundPick.js';
 
 /**
  * @var {array} Cells where stored altitude
@@ -33,6 +34,58 @@ const buffer5x5 = new Float32Array(5 * 5 * 30);
 const buffer7x7 = new Float32Array(7 * 7 * 30);
 const buffer13x13 = new Float32Array(13 * 13 * 30);
 const tmp = new Float32Array(5);
+
+/**
+ * Fill _from / _unit with the mouse ray (mesh space)
+ *
+ * @param {mat4} modelView matrix
+ * @param {mat4} projection matrix
+ */
+function castMouseRay(modelView, projection) {
+	// Extract camera position
+	mat4.invert(_matrix, modelView);
+	_from[0] = _matrix[12];
+	_from[1] = _matrix[13];
+	_from[2] = _matrix[14];
+
+	// set two vectors with opposing z values
+	_to[0] = (Mouse.screen.x / Mouse.screen.width) * 2 - 1;
+	_to[1] = -(Mouse.screen.y / Mouse.screen.height) * 2 + 1;
+
+	// Check if the Vertical Flip (Illusion effect) is active
+	// If true, invert the Y coordinate relative to the renderer height
+	if (VerticalFlip.isActive()) {
+		_to[1] = -_to[1];
+	}
+
+	_to[2] = 1.0;
+	_to[3] = 1.0;
+
+	// Unproject
+	mat4.multiply(_matrix, projection, modelView);
+	mat4.invert(_matrix, _matrix);
+	vec4.transformMat4(_to, _to, _matrix);
+
+	_to[0] /= _to[3];
+	_to[1] /= _to[3];
+	_to[2] /= _to[3];
+
+	// Extract direction
+	vec3.sub(_unit, _to, _from);
+	vec3.normalize(_unit, _unit);
+}
+
+/**
+ * Terrain height in mesh space (y down) at a mesh point. getCellHeight takes entity space, which
+ * is the mesh shifted by half a cell.
+ *
+ * @param {number} x mesh x
+ * @param {number} z mesh z
+ * @return {number} mesh y of the ground
+ */
+function meshHeightAt(x, z) {
+	return -Altitude.getCellHeight(x - 0.5, z - 0.5);
+}
 
 /**
  * Altitude Namespace
@@ -144,37 +197,7 @@ class Altitude {
 		let i;
 		const count = Altitude.MAX_INTERSECT_COUNT;
 
-		// Extract camera position
-		mat4.invert(_matrix, modelView);
-		_from[0] = _matrix[12];
-		_from[1] = _matrix[13];
-		_from[2] = _matrix[14];
-
-		// set two vectors with opposing z values
-		_to[0] = (Mouse.screen.x / Mouse.screen.width) * 2 - 1;
-		_to[1] = -(Mouse.screen.y / Mouse.screen.height) * 2 + 1;
-
-		// Check if the Vertical Flip (Illusion effect) is active
-		// If true, invert the Y coordinate relative to the renderer height
-		if (VerticalFlip.isActive()) {
-			_to[1] = -_to[1];
-		}
-
-		_to[2] = 1.0;
-		_to[3] = 1.0;
-
-		// Unproject
-		mat4.multiply(_matrix, projection, modelView);
-		mat4.invert(_matrix, _matrix);
-		vec4.transformMat4(_to, _to, _matrix);
-
-		_to[0] /= _to[3];
-		_to[1] /= _to[3];
-		_to[2] /= _to[3];
-
-		// Extract direction
-		vec3.sub(_unit, _to, _from);
-		vec3.normalize(_unit, _unit);
+		castMouseRay(modelView, projection);
 
 		// Search
 		for (i = 0; i < count; ++i) {
@@ -190,6 +213,24 @@ class Altitude {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Exact ground point under the mouse (not just the cell): the mouse ray is marched to the
+	 * terrain and refined to the true crossing. Used for ground skills on sub-cell servers.
+	 *
+	 * @param {mat4} modelView matrix
+	 * @param {mat4} projection matrix
+	 * @param {number[]} out [x, y] receives the hit in cells (fractional, cell = floor)
+	 * @return {bool} success
+	 */
+	static intersectFine(modelView, projection, out) {
+		if (!_cells) {
+			return false;
+		}
+
+		castMouseRay(modelView, projection);
+		return intersectGround(_from, _unit, meshHeightAt, Altitude.width, Altitude.height, out);
 	}
 
 	/**
