@@ -82,7 +82,11 @@ export const TURORAN_CUSTOM_LENGTHS = {
 	0x0efc: 8,
 	0x0efd: -1,
 	0x0efe: -1,
-	0x0eff: 8
+	0x0eff: 8,
+	// Sub-cell movement (turoran_subcell, TURORAN_SUBCELL builds). roBrowser ignores them, but the
+	// length keeps the stream aligned: an unknown id without a length swallowed the rest of the buffer.
+	0x0eec: -1, // move with waypoints
+	0x0eed: 20 // exact position / stop
 };
 
 /**
