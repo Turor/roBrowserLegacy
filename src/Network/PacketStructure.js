@@ -16271,5 +16271,29 @@ PACKET.ZC.TURORAN_MVP_MINIMAP = function PACKET_ZC_TURORAN_MVP_MINIMAP(fp, end) 
 };
 PACKET.ZC.TURORAN_MVP_MINIMAP.size = -1;
 
+// Turoran sub-cell ground skill at an exact point (turoran_subcell 0x0EEE, len 14):
+// <skill lv>.W <skill id>.W <fx>.L <fy>.L with fx / fy in 1/256 cell. Replaces 0x0366.
+PACKET.CZ.TURORAN_USE_SKILL_TOGROUND_FINE = function PACKET_CZ_TURORAN_USE_SKILL_TOGROUND_FINE() {
+	this.selectedLevel = 0;
+	this.SKID = 0;
+	this.fx = 0;
+	this.fy = 0;
+};
+PACKET.CZ.TURORAN_USE_SKILL_TOGROUND_FINE.prototype.build = function () {
+	const pkt_buf = new BinaryWriter(14);
+	pkt_buf.writeShort(0x0eee);
+	pkt_buf.writeShort(this.selectedLevel, true);
+	pkt_buf.writeShort(this.SKID, true);
+	pkt_buf.writeLong(this.fx);
+	pkt_buf.writeLong(this.fy);
+	return pkt_buf;
+};
+
+// Turoran feature bits (0x0EF1, len 6: <features>.L). Several plugins send their own bits.
+PACKET.ZC.TURORAN_FEATURES = function PACKET_ZC_TURORAN_FEATURES(fp, end) {
+	this.features = fp.readULong();
+};
+PACKET.ZC.TURORAN_FEATURES.size = 6;
+
 
 export default PACKET;

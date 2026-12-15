@@ -36,6 +36,9 @@ export default {
 
 	moveAction: null,
 
+	/** Turoran server feature bits announced in 0x0EF1 (see MapEngine/TuroranFeatures.js) */
+	turoranFeatures: 0,
+
 	// weight and max_weight now live on the player entity (Session.Entity)
 
 	/**
